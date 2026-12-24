@@ -1,0 +1,12 @@
+{
+  "name": "earth-sun-moon-3d",
+  "version": "1.0.0",
+  "description": "Interactive 3D Earth, Sun & Moon orbital, light-path, and shadow visualizer PWA",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

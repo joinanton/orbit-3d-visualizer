@@ -1,0 +1,25 @@
+{
+  "name": "Orbit 3D — Earth, Sun & Moon",
+  "short_name": "Orbit 3D",
+  "description": "Interactive 3D Earth, Sun & Moon positioning, sunlight path, and shadow visualizer.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#050814",
+  "theme_color": "#050814",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
