@@ -749,6 +749,7 @@
         <span id="play-icon">▶</span>
         <span id="play-label">Play</span>
       </button>
+      <button id="btn-speed" class="btn mono" title="Playback speed (tap to cycle)">6h/s</button>
       <button id="btn-install-top" class="btn" style="display:none">＋ App</button>
     </div>
   </header>
@@ -785,7 +786,7 @@
       </div>
 
       <div class="hud-bottom-right">
-        <div class="scale-tag">Schematic 3D scale · Elliptical tilted orbit</div>
+        <div class="scale-tag">Real ephemeris · Schematic 3D scale</div>
         <button id="btn-mobile-expand" class="mobile-sheet-btn">⤢ Full 3D</button>
       </div>
     </section>
@@ -937,11 +938,11 @@
             </button>
             <button data-preset="solar_eclipse" class="preset-btn">
               <div class="pt">Solar Eclipse · Aug 12</div>
-              <div class="ps">Total eclipse · Moon shadow on Earth</div>
+              <div class="ps">Spain · Real path of totality</div>
             </button>
             <button data-preset="lunar_eclipse" class="preset-btn">
               <div class="pt">Lunar Eclipse · Mar 3</div>
-              <div class="ps">Moon inside Earth's shadow</div>
+              <div class="ps">Tokyo · Blood Moon in umbra</div>
             </button>
             <button data-preset="tilted_full" class="preset-btn">
               <div class="pt">Full Moon · Dec 23</div>
@@ -987,49 +988,54 @@
     // =========================================================
     const DEG = Math.PI / 180;
     const RAD = 180 / Math.PI;
-    const AXIAL_TILT = 23.44 * DEG;
-    const MOON_INCLINATION_3D = 30.0 * DEG;
+    const AXIAL_TILT = 23.4393 * DEG;
+    const MOON_INCLINATION_3D = 22.0 * DEG; // Visual 3D exaggeration; Sky View & eclipses use true 5.145° ephemeris
 
     const R_SUN = 2.35;
     const R_EARTH_ORBIT = 15.2;
     const EARTH_ORBIT_ECC = 0.055;
     const R_EARTH = 1.42;
     const MOON_SEMI_MAJOR = 4.55;
-    const MOON_ECC = 0.16;
+    const MOON_ECC = 0.14;
     const R_MOON = 0.46;
     const BARY_WOBBLE = 0.30;
-    const LUNAR_CYCLES_PER_YEAR = 12.368;
     const SYNODIC_DAYS = 29.530588853;
-    const REF_NEW_MOON_MS = Date.UTC(2000, 0, 6, 18, 14, 0);
 
     const UMBRA_LENGTH = 10.5;
     const PENUMBRA_SPREAD = 90.0;
 
+    const PLAY_SPEEDS = [
+      { label: '2h/s',  hrsPerSec: 2 },
+      { label: '6h/s',  hrsPerSec: 6 },
+      { label: '1d/s',  hrsPerSec: 24 },
+      { label: '5d/s',  hrsPerSec: 120 }
+    ];
+
     const CITIES = {
-      pagopago:   { name: 'Pago Pago',   lat: -14.3, lon: -170.7, tz: -11 },
-      honolulu:   { name: 'Honolulu',    lat: 21.3,  lon: -157.8, tz: -10 },
-      anchorage:  { name: 'Anchorage',   lat: 61.2,  lon: -149.9, tz: -9 },
-      la:         { name: 'Los Angeles', lat: 34.1,  lon: -118.2, tz: -8 },
-      denver:     { name: 'Denver',      lat: 39.7,  lon: -105.0, tz: -7 },
-      mexicocity: { name: 'Mexico City', lat: 19.4,  lon: -99.1,  tz: -6 },
-      newyork:    { name: 'New York',    lat: 40.7,  lon: -74.0,  tz: -5 },
-      santiago:   { name: 'Santiago',    lat: -33.4, lon: -70.7,  tz: -4 },
-      saopaulo:   { name: 'São Paulo',   lat: -23.6, lon: -46.6,  tz: -3 },
-      noronha:    { name: 'Noronha',     lat: -3.9,  lon: -32.4,  tz: -2 },
-      azores:     { name: 'Azores',      lat: 37.7,  lon: -25.7,  tz: -1 },
-      london:     { name: 'London',      lat: 51.5,  lon: -0.1,   tz: 0 },
-      paris:      { name: 'Paris',       lat: 48.9,  lon: 2.4,    tz: 1 },
-      cyprus:     { name: 'Cyprus',      lat: 34.7,  lon: 33.0,   tz: 2 },
-      istanbul:   { name: 'Istanbul',    lat: 41.0,  lon: 29.0,   tz: 3 },
-      dubai:      { name: 'Dubai',       lat: 25.2,  lon: 55.3,   tz: 4 },
-      karachi:    { name: 'Karachi',     lat: 24.9,  lon: 67.0,   tz: 5 },
-      dhaka:      { name: 'Dhaka',       lat: 23.8,  lon: 90.4,   tz: 6 },
-      bangkok:    { name: 'Bangkok',     lat: 13.8,  lon: 100.5,  tz: 7 },
-      singapore:  { name: 'Singapore',   lat: 1.4,   lon: 103.8,  tz: 8 },
-      tokyo:      { name: 'Tokyo',       lat: 35.7,  lon: 139.7,  tz: 9 },
-      sydney:     { name: 'Sydney',      lat: -33.9, lon: 151.2,  tz: 10 },
-      noumea:     { name: 'Nouméa',      lat: -22.3, lon: 166.5,  tz: 11 },
-      auckland:   { name: 'Auckland',    lat: -36.8, lon: 174.8,  tz: 12 }
+      pagopago:   { name: 'Pago Pago',   lat: -14.3, lon: -170.7, tz: -11, iana: 'Pacific/Pago_Pago' },
+      honolulu:   { name: 'Honolulu',    lat: 21.3,  lon: -157.8, tz: -10, iana: 'Pacific/Honolulu' },
+      anchorage:  { name: 'Anchorage',   lat: 61.2,  lon: -149.9, tz: -9,  iana: 'America/Anchorage' },
+      la:         { name: 'Los Angeles', lat: 34.1,  lon: -118.2, tz: -8,  iana: 'America/Los_Angeles' },
+      denver:     { name: 'Denver',      lat: 39.7,  lon: -105.0, tz: -7,  iana: 'America/Denver' },
+      mexicocity: { name: 'Mexico City', lat: 19.4,  lon: -99.1,  tz: -6,  iana: 'America/Mexico_City' },
+      newyork:    { name: 'New York',    lat: 40.7,  lon: -74.0,  tz: -5,  iana: 'America/New_York' },
+      santiago:   { name: 'Santiago',    lat: -33.4, lon: -70.7,  tz: -4,  iana: 'America/Santiago' },
+      saopaulo:   { name: 'São Paulo',   lat: -23.6, lon: -46.6,  tz: -3,  iana: 'America/Sao_Paulo' },
+      noronha:    { name: 'Noronha',     lat: -3.9,  lon: -32.4,  tz: -2,  iana: 'America/Noronha' },
+      azores:     { name: 'Azores',      lat: 37.7,  lon: -25.7,  tz: -1,  iana: 'Atlantic/Azores' },
+      london:     { name: 'London',      lat: 51.5,  lon: -0.1,   tz: 0,   iana: 'Europe/London' },
+      paris:      { name: 'Paris',       lat: 48.9,  lon: 2.4,    tz: 1,   iana: 'Europe/Paris' },
+      cyprus:     { name: 'Cyprus',      lat: 34.7,  lon: 33.0,   tz: 2,   iana: 'Asia/Nicosia' },
+      istanbul:   { name: 'Istanbul',    lat: 41.0,  lon: 29.0,   tz: 3,   iana: 'Europe/Istanbul' },
+      dubai:      { name: 'Dubai',       lat: 25.2,  lon: 55.3,   tz: 4,   iana: 'Asia/Dubai' },
+      karachi:    { name: 'Karachi',     lat: 24.9,  lon: 67.0,   tz: 5,   iana: 'Asia/Karachi' },
+      dhaka:      { name: 'Dhaka',       lat: 23.8,  lon: 90.4,   tz: 6,   iana: 'Asia/Dhaka' },
+      bangkok:    { name: 'Bangkok',     lat: 13.8,  lon: 100.5,  tz: 7,   iana: 'Asia/Bangkok' },
+      singapore:  { name: 'Singapore',   lat: 1.4,   lon: 103.8,  tz: 8,   iana: 'Asia/Singapore' },
+      tokyo:      { name: 'Tokyo',       lat: 35.7,  lon: 139.7,  tz: 9,   iana: 'Asia/Tokyo' },
+      sydney:     { name: 'Sydney',      lat: -33.9, lon: 151.2,  tz: 10,  iana: 'Australia/Sydney' },
+      noumea:     { name: 'Nouméa',      lat: -22.3, lon: 166.5,  tz: 11,  iana: 'Pacific/Noumea' },
+      auckland:   { name: 'Auckland',    lat: -36.8, lon: 174.8,  tz: 12,  iana: 'Pacific/Auckland' }
     };
 
     const LAND_POLYGONS = [
@@ -1572,23 +1578,17 @@
     let moonCacheKey = '', moonCacheDraw = null;
 
     // =========================================================
-    // 3. STATE
+    // 3. STATE (SINGLE AUTHORITATIVE TIMESTAMP: state.utcMs)
     // =========================================================
     const state = {
       cityKey: 'london',
       cityName: 'London',
       obsLat: 51.5,
       obsLon: -0.1,
-      tzOffset: 0,
-      dateYear: 2026,
-      dateMonth: 12,
-      dateDay: 24,
-      utcHour: 12.0,
-      earthAngle: 0.0,
-      moonAngle: -44 * DEG,
-      moonPerigeeAngle: 145 * DEG,
-      moonNodeInertial: 233.4 * DEG,
-      coupled: true,
+      ianaTz: 'Europe/London',
+      fallbackTz: 0,
+      utcMs: Date.now(),
+      playSpeedIdx: 1, // 0: 2h/s, 1: 6h/s, 2: 1d/s, 3: 5d/s
       playing: false,
       pickOnEarth: false,
       activePreset: null,
@@ -1605,6 +1605,9 @@
       camVelYaw: 0,
       camVelPitch: 0,
       dragMode: null, // 'orbit' | 'earth' | 'moon' | 'sun' | 'pinch'
+      dragStartLoc: null,
+      dragPrevAngle: 0,
+      dragAngleAccum: 0,
       hoveredBody: null,
       lastPointer: { x: 0, y: 0 },
       sunPulse: 0,
@@ -1627,7 +1630,7 @@
     }
 
     // =========================================================
-    // 4. VECTOR & ASTRONOMY HELPERS
+    // 4. VECTOR, AUTO-DST TIMEZONE & ORBIT HELPERS
     // =========================================================
     const v3 = (x, y, z) => ({ x, y, z });
     const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
@@ -1639,110 +1642,300 @@
     const norm = (a) => { const l = len(a) || 1; return { x: a.x / l, y: a.y / l, z: a.z / l }; };
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
     function lerp(a, b, t) { return a + (b - a) * t; }
+    const mod360 = (x) => ((x % 360) + 360) % 360;
     const wrapAngleDelta = (d) => { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+    const wrap180 = (d) => ((d + 540) % 360) - 180;
     const wrap24 = (h) => ((h % 24) + 24) % 24;
 
-    function dayOfYear(y, m, d) {
-      return Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 86400000) + 1;
+    // Native browser IANA timezone DST resolver (cached per hour for 60fps)
+    const tzFmtCache = new Map();
+    const tzOffCache = new Map();
+    function getTzOffsetHours(utcMs, iana, fallbackTz) {
+      if (!iana) return fallbackTz;
+      const hourBucket = Math.floor(utcMs / 3600000);
+      const cacheKey = iana + '|' + hourBucket;
+      if (tzOffCache.has(cacheKey)) return tzOffCache.get(cacheKey);
+      let off = fallbackTz;
+      try {
+        let fmt = tzFmtCache.get(iana);
+        if (!fmt) {
+          fmt = new Intl.DateTimeFormat('en-US', { timeZone: iana, timeZoneName: 'shortOffset' });
+          tzFmtCache.set(iana, fmt);
+        }
+        const part = fmt.formatToParts(new Date(utcMs)).find((p) => p.type === 'timeZoneName');
+        if (part && part.value) {
+          if (part.value === 'GMT' || part.value === 'UTC') off = 0;
+          else {
+            const m = part.value.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
+            if (m) off = (m[1] === '-' ? -1 : 1) * (parseInt(m[2], 10) + (m[3] ? parseInt(m[3], 10) / 60 : 0));
+          }
+        }
+      } catch (_) {}
+      if (tzOffCache.size > 240) tzOffCache.clear();
+      tzOffCache.set(cacheKey, off);
+      return off;
     }
+
+    function formatUtcOffset(off) {
+      const sign = off >= 0 ? '+' : '-';
+      const abs = Math.abs(off), hrs = Math.floor(abs), mins = Math.round((abs - hrs) * 60);
+      return mins ? `UTC${sign}${hrs}:${String(mins).padStart(2, '0')}` : `UTC${sign}${hrs}`;
+    }
+
+    function getLocalDateParts(utcMs) {
+      const tz = getTzOffsetHours(utcMs, state.ianaTz, state.fallbackTz);
+      const d = new Date(utcMs + tz * 3600000);
+      return {
+        tz,
+        year: d.getUTCFullYear(),
+        month: d.getUTCMonth() + 1,
+        day: d.getUTCDate(),
+        hour: d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600
+      };
+    }
+
+    function utcMsFromLocal(year, month, day, localHour) {
+      // Two-pass resolution handles DST spring/fall transitions cleanly
+      const approxTz = getTzOffsetHours(Date.UTC(year, month - 1, day, 12, 0, 0), state.ianaTz, state.fallbackTz);
+      const guess = Date.UTC(year, month - 1, day) + (localHour - approxTz) * 3600000;
+      const exactTz = getTzOffsetHours(guess, state.ianaTz, state.fallbackTz);
+      return Date.UTC(year, month - 1, day) + (localHour - exactTz) * 3600000;
+    }
+
     function earthOrbitRadius(angle) {
       const nu = angle - 13 * DEG;
       return R_EARTH_ORBIT * (1 - EARTH_ORBIT_ECC * EARTH_ORBIT_ECC) / (1 + EARTH_ORBIT_ECC * Math.cos(nu));
     }
-    function moonOrbitRadius(angle) {
-      const nu = angle - state.moonPerigeeAngle;
+    function moonOrbitRadius(angle, perigeeAngle) {
+      const nu = angle - perigeeAngle;
       return MOON_SEMI_MAJOR * (1 - MOON_ECC * MOON_ECC) / (1 + MOON_ECC * Math.cos(nu));
     }
-    function syncOrbitsFromTimestamp(utcMs, updateMoon = true) {
-      const dt = new Date(utcMs);
-      const doy = (utcMs - Date.UTC(dt.getUTCFullYear(), 0, 1)) / 86400000 + 1;
-      state.earthAngle = ((doy - 355) / 365.2422) * Math.PI * 2;
-      if (updateMoon) {
-        const ageDays = (((utcMs - REF_NEW_MOON_MS) / 86400000) % SYNODIC_DAYS + SYNODIC_DAYS) % SYNODIC_DAYS;
-        state.moonAngle = state.earthAngle + Math.PI + (ageDays / SYNODIC_DAYS) * Math.PI * 2;
-        const dJ2000 = (utcMs - Date.UTC(2000, 0, 1, 12, 0, 0)) / 86400000;
-        const nodeLon = ((125.045 - 0.05295377 * dJ2000) % 360 + 360) % 360;
-        state.moonNodeInertial = ((nodeLon - 90) % 360 + 360) % 360 * DEG;
-      }
-    }
-    function syncOrbitsFromDate(updateMoon = true) {
-      const localH = wrap24(state.utcHour + state.tzOffset);
-      const utcMs = Date.UTC(state.dateYear, state.dateMonth - 1, state.dateDay) + (localH - state.tzOffset) * 3600000;
-      syncOrbitsFromTimestamp(utcMs, updateMoon);
-    }
+
     function setToSystemNow() {
-      const now = new Date();
-      const nowMs = now.getTime();
-      state.utcHour = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
-      const localDt = new Date(nowMs + state.tzOffset * 3600000);
-      state.dateYear = localDt.getUTCFullYear();
-      state.dateMonth = localDt.getUTCMonth() + 1;
-      state.dateDay = localDt.getUTCDate();
+      state.utcMs = Date.now();
       state.playing = false;
       state.activePreset = null;
-      syncOrbitsFromTimestamp(nowMs, true);
       syncInputsFromState();
       updateFollowTarget();
       syncUIButtons();
     }
-    function syncDateFromEarthAngle() {
-      const prevMonth = state.dateMonth;
-      const fracYear = (((state.earthAngle / (Math.PI * 2)) % 1) + 1) % 1;
-      const dt = new Date(Date.UTC(state.dateYear, 11, 21) + Math.round(fracYear * 365.2422) * 86400000);
-      const nextMonth = dt.getUTCMonth() + 1;
-      if (prevMonth === 12 && nextMonth === 1) state.dateYear++;
-      else if (prevMonth === 1 && nextMonth === 12) state.dateYear--;
-      state.dateMonth = nextMonth;
-      state.dateDay = dt.getUTCDate();
-    }
-
-    function sampleEarthShadow(worldPt, earthPos, antiSunDir) {
-      const rel = sub(worldPt, earthPos);
-      const along = dot(rel, antiSunDir);
-      if (along <= 0) return { sunFrac: 1.0, inUmbra: false, inPenumbra: false, along, perp: 0 };
-      const perp = len(sub(rel, mul(antiSunDir, along)));
-      const rUmbra = Math.max(0, R_EARTH * (1 - along / UMBRA_LENGTH));
-      const rPenumbra = R_EARTH * (1 + along / PENUMBRA_SPREAD);
-      if (perp <= rUmbra) return { sunFrac: 0.0, inUmbra: true, inPenumbra: true, along, perp, rUmbra, rPenumbra };
-      if (perp <= rPenumbra) {
-        const t = (perp - rUmbra) / Math.max(0.001, rPenumbra - rUmbra);
-        return { sunFrac: t * t * (3 - 2 * t), inUmbra: false, inPenumbra: true, along, perp, rUmbra, rPenumbra };
-      }
-      return { sunFrac: 1.0, inUmbra: false, inPenumbra: false, along, perp, rUmbra, rPenumbra };
-    }
 
     // =========================================================
-    // 5. PHYSICAL SYSTEM COMPUTATION
+    // 5. REAL MEEUS ANALYTIC EPHEMERIS + 3D SYSTEM COMPUTATION
     // =========================================================
     function computeSystem() {
-      const sunPos = v3(0, 0, 0);
-      const rE = earthOrbitRadius(state.earthAngle);
-      const baryPos = v3(rE * Math.cos(state.earthAngle), 0, -rE * Math.sin(state.earthAngle));
+      const utcMs = state.utcMs;
+      const loc = getLocalDateParts(utcMs);
 
-      const moonNodeAngle = state.moonNodeInertial;
-      const incY = Math.sin(MOON_INCLINATION_3D) * Math.sin(state.moonAngle - moonNodeAngle);
+      // Julian Date (UT for Earth spin GMST; TT = UT + ~69.2s for 2026 orbital positions)
+      const JD_UT = utcMs / 86400000 + 2440587.5;
+      const dUT = JD_UT - 2451545.0, T_UT = dUT / 36525.0;
+      const dTT = dUT + 69.2 / 86400, T = dTT / 36525.0;
+
+      // --- 1. REAL SUN EPHEMERIS (Meeus Ch. 25) ---
+      const L0 = mod360(280.46646 + 36000.76983 * T + 0.0003032 * T * T);
+      const M  = mod360(357.52911 + 35999.05029 * T - 0.0001537 * T * T);
+      const Mr = M * DEG;
+      const eE = 0.016708634 - 0.000042037 * T;
+      const Csun = (1.914602 - 0.004817 * T) * Math.sin(Mr) + 0.019993 * Math.sin(2 * Mr) + 0.000289 * Math.sin(3 * Mr);
+      const sunLonDeg = mod360(L0 + Csun);
+      const nuSun = (M + Csun) * DEG;
+      const sunDistAU = (1.000001018 * (1 - eE * eE)) / (1 + eE * Math.cos(nuSun));
+      const earthSunDistMkm = sunDistAU * 149.5978707;
+      const eps = (23.439291 - 0.0130042 * T) * DEG;
+      const sinEps = Math.sin(eps), cosEps = Math.cos(eps);
+
+      const sL = sunLonDeg * DEG;
+      const sunRA = Math.atan2(cosEps * Math.sin(sL), Math.cos(sL));
+      const sunDec = Math.asin(clamp(sinEps * Math.sin(sL), -1, 1));
+      const sEqX = Math.cos(sunDec) * Math.cos(sunRA);
+      const sEqY = Math.cos(sunDec) * Math.sin(sunRA);
+      const sEqZ = Math.sin(sunDec);
+
+      // --- 2. REAL MOON EPHEMERIS (Meeus Ch. 47 principal periodic terms) ---
+      const Lp = mod360(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T);
+      const D  = mod360(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T);
+      const Mp = mod360(134.9633964 + 477198.8675055 * T + 0.0087414 * T * T);
+      const F  = mod360(93.2720950  + 483202.0175233 * T - 0.0036539 * T * T);
+      const Om = mod360(125.0445479 - 1934.1362891 * T);
+
+      const Dr = D * DEG, Mpr = Mp * DEG, Fr = F * DEG;
+      const dLon =
+          6.288774 * Math.sin(Mpr)
+        + 1.274027 * Math.sin(2 * Dr - Mpr)
+        + 0.658314 * Math.sin(2 * Dr)
+        + 0.213618 * Math.sin(2 * Mpr)
+        - 0.185116 * Math.sin(Mr)
+        - 0.114332 * Math.sin(2 * Fr)
+        + 0.058793 * Math.sin(2 * Dr - 2 * Mpr)
+        + 0.057066 * Math.sin(2 * Dr - Mr - Mpr)
+        + 0.053322 * Math.sin(2 * Dr + Mpr)
+        + 0.045758 * Math.sin(2 * Dr - Mr)
+        - 0.040923 * Math.sin(Mr - Mpr)
+        - 0.034720 * Math.sin(Dr)
+        - 0.030383 * Math.sin(Mr + Mpr)
+        + 0.015327 * Math.sin(2 * Dr - 2 * Fr)
+        - 0.012528 * Math.sin(Mpr + 2 * Fr)
+        + 0.010980 * Math.sin(Mpr - 2 * Fr);
+
+      const moonLatDeg =
+          5.128122 * Math.sin(Fr)
+        + 0.280602 * Math.sin(Mpr + Fr)
+        + 0.277693 * Math.sin(Mpr - Fr)
+        + 0.173237 * Math.sin(2 * Dr - Fr)
+        + 0.055413 * Math.sin(2 * Dr - Mpr + Fr)
+        + 0.046271 * Math.sin(2 * Dr - Mpr - Fr)
+        + 0.032573 * Math.sin(2 * Dr + Fr)
+        + 0.017198 * Math.sin(2 * Mpr + Fr)
+        + 0.009266 * Math.sin(2 * Dr + Mpr - Fr)
+        + 0.008822 * Math.sin(2 * Mpr - Fr);
+
+      const moonDistKm = Math.round(
+          385000.56
+        - 20905.355 * Math.cos(Mpr)
+        - 3699.111  * Math.cos(2 * Dr - Mpr)
+        - 2955.968  * Math.cos(2 * Dr)
+        - 569.925   * Math.cos(2 * Mpr)
+        + 48.888    * Math.cos(Mr)
+        - 3.149     * Math.cos(2 * Fr)
+        + 246.158   * Math.cos(2 * Dr - 2 * Mpr)
+        - 152.138   * Math.cos(2 * Dr - Mr - Mpr)
+        - 170.733   * Math.cos(2 * Dr + Mpr)
+        - 204.586   * Math.cos(2 * Dr - Mr)
+      );
+
+      const moonLonDeg = mod360(Lp + dLon);
+      const moonPerigeeDeg = mod360(Lp - Mp);
+      const mL = moonLonDeg * DEG, mB = moonLatDeg * DEG;
+
+      // Moon geocentric equatorial unit vector
+      const mEqX = Math.cos(mB) * Math.cos(mL);
+      const mEqY = Math.cos(mB) * Math.sin(mL) * cosEps - Math.sin(mB) * sinEps;
+      const mEqZ = Math.cos(mB) * Math.sin(mL) * sinEps + Math.sin(mB) * cosEps;
+
+      // --- 3. REAL OBSERVER TOPOCENTRIC SKY POSITION ---
+      const GMST = mod360(280.46061837 + 360.98564736629 * dUT + 0.000387933 * T_UT * T_UT) * DEG;
+      const obsLatRad = state.obsLat * DEG, obsLonRad = state.obsLon * DEG;
+      const LST = GMST + obsLonRad;
+
+      const R_E_KM = 6378.137;
+      const rMoonRe = moonDistKm / R_E_KM;
+      const obsEqX = Math.cos(obsLatRad) * Math.cos(LST);
+      const obsEqY = Math.cos(obsLatRad) * Math.sin(LST);
+      const obsEqZ = Math.sin(obsLatRad);
+
+      // Topocentric Moon vector (includes ~0.95° real horizontal parallax!)
+      const tmX = mEqX * rMoonRe - obsEqX;
+      const tmY = mEqY * rMoonRe - obsEqY;
+      const tmZ = mEqZ * rMoonRe - obsEqZ;
+      const tmLen = Math.hypot(tmX, tmY, tmZ);
+      const tMoonRA = Math.atan2(tmY, tmX);
+      const tMoonDec = Math.asin(clamp(tmZ / tmLen, -1, 1));
+
+      function eqToHoriz(ra, dec) {
+        const H = LST - ra;
+        const sinAlt = Math.sin(obsLatRad) * Math.sin(dec) + Math.cos(obsLatRad) * Math.cos(dec) * Math.cos(H);
+        const alt = Math.asin(clamp(sinAlt, -1, 1)) * RAD;
+        const az = mod360(Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(obsLatRad) - Math.sin(obsLatRad) * Math.cos(H)) * RAD);
+        return { alt, az };
+      }
+      const sunHoriz = eqToHoriz(sunRA, sunDec);
+      const moonHoriz = eqToHoriz(tMoonRA, tMoonDec);
+      const sunAlt = sunHoriz.alt, sunAz = sunHoriz.az;
+      const moonAlt = moonHoriz.alt, moonAz = moonHoriz.az;
+
+      // Real angular radii & separations
+      const topoDot = clamp((sEqX * tmX + sEqY * tmY + sEqZ * tmZ) / tmLen, -1, 1);
+      const topoSepDeg = Math.acos(topoDot) * RAD;
+      const geoDot = clamp(sEqX * mEqX + sEqY * mEqY + sEqZ * mEqZ, -1, 1);
+      const skySeparation = topoSepDeg;
+      const moonPhaseIllum = (1 - geoDot) * 0.5;
+      const isWaxing = mod360(moonLonDeg - sunLonDeg) < 180;
+
+      const sunAngR = (696340 / (earthSunDistMkm * 1e6)) * RAD;
+      const moonAngR = (1737.4 / (tmLen * R_E_KM)) * RAD;
+      const geoMoonAngR = (1737.4 / moonDistKm) * RAD;
+
+      // --- 4. REAL PHYSICAL LUNAR ECLIPSE (Angular Umbra / Penumbra) ---
+      const antiSepDeg = Math.acos(clamp(-geoDot, -1, 1)) * RAD;
+      const earthHorizPar = (R_E_KM / moonDistKm) * RAD;
+      const sunHorizPar = (R_E_KM / (earthSunDistMkm * 1e6)) * RAD;
+      const umbraAngR = 1.02 * (earthHorizPar + sunHorizPar - sunAngR);
+      const penumbraAngR = 1.02 * (earthHorizPar + sunHorizPar + sunAngR);
+
+      let directSunOnMoon = 1.0;
+      if (antiSepDeg <= umbraAngR - geoMoonAngR) {
+        directSunOnMoon = 0.0; // Total Lunar Eclipse!
+      } else if (antiSepDeg < umbraAngR + geoMoonAngR) {
+        // Partial Umbral Lunar Eclipse
+        const t = (antiSepDeg - (umbraAngR - geoMoonAngR)) / (2 * geoMoonAngR);
+        directSunOnMoon = clamp(t * 0.72, 0.02, 0.72);
+      } else if (antiSepDeg < penumbraAngR + geoMoonAngR) {
+        // Penumbral dimming
+        const t = (antiSepDeg - (umbraAngR + geoMoonAngR)) / Math.max(0.01, penumbraAngR - umbraAngR);
+        directSunOnMoon = clamp(0.72 + t * 0.28, 0.72, 1.0);
+      }
+      const centerShadow = { perp: antiSepDeg, sunFrac: directSunOnMoon };
+
+      // --- 5. REAL PHYSICAL SOLAR ECLIPSE (Global Umbra Spot + Observer Topocentric) ---
+      const relX = mEqX * rMoonRe, relY = mEqY * rMoonRe, relZ = mEqZ * rMoonRe;
+      const dotSun = relX * sEqX + relY * sEqY + relZ * sEqZ;
+      let umbraHit = null, earthSolarEclipse = false;
+      if (dotSun > 0) {
+        const px = relX - dotSun * sEqX, py = relY - dotSun * sEqY, pz = relZ - dotSun * sEqZ;
+        const perp2 = px * px + py * py + pz * pz;
+        if (perp2 < 1.0) {
+          const tHit = dotSun - Math.sqrt(1.0 - perp2);
+          const hx = relX - tHit * sEqX, hy = relY - tHit * sEqY, hz = relZ - tHit * sEqZ;
+          const hLat = Math.asin(clamp(hz, -1, 1)) * RAD;
+          const hLon = wrap180((Math.atan2(hy, hx) - GMST) * RAD);
+          umbraHit = { lat: hLat, lon: hLon };
+          earthSolarEclipse = true;
+        } else if (perp2 < 1.32) {
+          earthSolarEclipse = true; // Partial/penumbral solar eclipse hitting polar Earth
+        }
+      }
+
+      let obsSolarEclipse = 0, isAnnularSolar = false;
+      if (sunAlt > -0.8 && topoSepDeg < sunAngR + moonAngR) {
+        const totTol = Math.max(0.018, Math.abs(moonAngR - sunAngR));
+        if (topoSepDeg <= totTol) {
+          obsSolarEclipse = 1.0;
+          isAnnularSolar = moonAngR < sunAngR;
+        } else {
+          obsSolarEclipse = clamp(1 - (topoSepDeg - totTol) / Math.max(0.01, (sunAngR + moonAngR) - totTol), 0, 0.96);
+        }
+      }
+
+      // --- 6. 3D SCHEMATIC SCENE POSITIONS (DRIVEN 100% BY REAL EPHEMERIS!) ---
+      const sunPos = v3(0, 0, 0);
+      // 0° = Dec 21 Winter Solstice (sunLon = 270°)
+      const earthAngle = (sunLonDeg - 270) * DEG;
+      const rE = earthOrbitRadius(earthAngle);
+      const baryPos = v3(rE * Math.cos(earthAngle), 0, -rE * Math.sin(earthAngle));
+
+      const moonAngle = (moonLonDeg - 90) * DEG;
+      const moonNodeAngle = (Om - 90) * DEG;
+      const moonPerigeeAngle = (moonPerigeeDeg - 90) * DEG;
+
+      // Visually scale 5.145° real lunar latitude to 22° 3D tilt so eclipses & clear misses match reality!
+      const incY = clamp(moonLatDeg / 5.145, -1.15, 1.15) * Math.sin(MOON_INCLINATION_3D);
       const horiz = Math.sqrt(Math.max(0, 1 - incY * incY));
-      const moonRelDir = v3(horiz * Math.cos(state.moonAngle), incY, -horiz * Math.sin(state.moonAngle));
-      const rM = moonOrbitRadius(state.moonAngle);
+      const moonRelDir = v3(horiz * Math.cos(moonAngle), incY, -horiz * Math.sin(moonAngle));
+      const rM = moonOrbitRadius(moonAngle, moonPerigeeAngle);
 
       const earthPos = sub(baryPos, mul(moonRelDir, BARY_WOBBLE));
       const moonPos = add(baryPos, mul(moonRelDir, rM - BARY_WOBBLE));
-
-      const minRE = R_EARTH_ORBIT * (1 - EARTH_ORBIT_ECC), maxRE = R_EARTH_ORBIT * (1 + EARTH_ORBIT_ECC);
-      const earthSunDistMkm = lerp(147.1, 152.1, clamp((rE - minRE) / (maxRE - minRE), 0, 1));
-
-      const minRM = MOON_SEMI_MAJOR * (1 - MOON_ECC), maxRM = MOON_SEMI_MAJOR * (1 + MOON_ECC);
-      const moonDistKm = Math.round(lerp(363300, 405500, clamp((rM - minRM) / (maxRM - minRM), 0, 1)));
 
       const earthAxis = v3(Math.sin(AXIAL_TILT), Math.cos(AXIAL_TILT), 0);
       const earthToSun = norm(sub(sunPos, earthPos));
       const antiSunDir = mul(earthToSun, -1);
       const earthToMoon = norm(sub(moonPos, earthPos));
 
+      // Exact Earth axial spin including Equation of Time via GMST - sunRA!
       const meridianNoon = norm(sub(earthToSun, mul(earthAxis, dot(earthToSun, earthAxis))));
       const meridian6pm = norm(cross(earthAxis, meridianNoon));
-
-      const gmHourAngle = (state.utcHour - 12) * 15 * DEG;
+      const gmHourAngle = GMST - sunRA;
       const earthX = add(mul(meridianNoon, Math.cos(gmHourAngle)), mul(meridian6pm, Math.sin(gmHourAngle)));
       const earthY = norm(cross(earthAxis, earthX));
 
@@ -1751,67 +1944,35 @@
         return add(mul(eq, Math.cos(latRad)), mul(earthAxis, Math.sin(latRad)));
       }
 
-      const obsLatRad = state.obsLat * DEG, obsLonRad = state.obsLon * DEG;
       const obsNormal = geoNormal(obsLatRad, obsLonRad);
       const obsPos = add(earthPos, mul(obsNormal, R_EARTH));
       const obsUp = obsNormal;
       const obsEast = norm(cross(earthAxis, obsUp));
       const obsNorth = norm(cross(obsUp, obsEast));
 
+      const umbraNormal3D = umbraHit ? geoNormal(umbraHit.lat * DEG, umbraHit.lon * DEG) : null;
+      const umbraWorldPos = umbraNormal3D ? add(earthPos, mul(umbraNormal3D, R_EARTH)) : null;
+
       const moonToSun = earthToSun;
       const moonToObs = norm(sub(obsPos, moonPos));
 
-      const sunAlt = Math.asin(clamp(dot(earthToSun, obsUp), -1, 1)) * RAD;
-      const sunAz = (Math.atan2(dot(earthToSun, obsEast), dot(earthToSun, obsNorth)) * RAD + 360) % 360;
-      const moonAlt = Math.asin(clamp(dot(earthToMoon, obsUp), -1, 1)) * RAD;
-      const moonAz = (Math.atan2(dot(earthToMoon, obsEast), dot(earthToMoon, obsNorth)) * RAD + 360) % 360;
-
-      const moonPhaseIllum = (1 + clamp(dot(earthToSun, mul(earthToMoon, -1)), -1, 1)) * 0.5;
-      const isWaxing = cross(earthToSun, earthToMoon).y > 0;
-
-      const centerShadow = sampleEarthShadow(moonPos, earthPos, antiSunDir);
-      let shadowSum = 0;
-      const sampleOffsets = [
-        v3(0, 0, 0), mul(earthAxis, R_MOON * 0.72), mul(earthAxis, -R_MOON * 0.72),
-        mul(cross(antiSunDir, earthAxis), R_MOON * 0.72), mul(cross(antiSunDir, earthAxis), -R_MOON * 0.72)
-      ];
-      for (const off of sampleOffsets) shadowSum += sampleEarthShadow(add(moonPos, off), earthPos, antiSunDir).sunFrac;
-      const directSunOnMoon = shadowSum / sampleOffsets.length;
-
-      // Solar Eclipse check: Moon between Sun and Earth casting umbra onto Earth & observer
-      let earthSolarEclipse = false, obsSolarEclipse = 0;
-      if (dot(earthToMoon, earthToSun) > 0.85) {
-        const relE = sub(earthPos, moonPos);
-        const projE = dot(relE, earthToSun);
-        if (projE < 0) {
-          const perpE = len(sub(relE, mul(earthToSun, projE)));
-          if (perpE < R_EARTH + R_MOON * 0.15) {
-            earthSolarEclipse = true;
-            if (sunAlt > -0.5) {
-              const relO = sub(obsPos, moonPos);
-              const projO = dot(relO, earthToSun);
-              if (projO < 0) {
-                const perpO = len(sub(relO, mul(earthToSun, projO)));
-                obsSolarEclipse = clamp(1 - (perpO - R_MOON * 0.45) / (R_MOON * 0.75), 0, 1);
-              }
-            }
-          }
-        }
-      }
-
-      const decl = Math.asin(clamp(dot(earthToSun, earthAxis), -0.99, 0.99));
-      const cosHset = -Math.tan(obsLatRad) * Math.tan(decl);
+      // Exact apparent local solar time & sunset hour from real sunDec & Equation of Time
+      const cosHset = -Math.tan(obsLatRad) * Math.tan(sunDec);
       const sunsetSolar = Math.abs(cosHset) <= 1 ? 12 + (Math.acos(cosHset) * RAD) / 15 : (cosHset < -1 ? 24 : 0);
-      const obsSolarHour = wrap24(state.utcHour + state.obsLon / 15);
-      const skySeparation = Math.acos(clamp(dot(earthToSun, earthToMoon), -1, 1)) * RAD;
+      const obsSolarHour = wrap24(12 + ((LST - sunRA) * RAD) / 15);
 
       return {
-        sunPos, baryPos, earthPos, moonPos, moonRelDir, moonNodeAngle, rM, moonDistKm, earthSunDistMkm,
+        utcMs, tzOffset: loc.tz, tzLabel: formatUtcOffset(loc.tz),
+        localYear: loc.year, localMonth: loc.month, localDay: loc.day, localHour: loc.hour,
+        sunPos, baryPos, earthPos, moonPos, moonRelDir,
+        earthAngle, moonAngle, moonNodeAngle, moonPerigeeAngle,
+        rM, moonDistKm, earthSunDistMkm, sunLonDeg, moonLatDeg,
         earthAxis, earthX, earthY, earthToSun, antiSunDir, earthToMoon,
         obsNormal, obsPos, obsUp, obsEast, obsNorth, moonToSun, moonToObs,
         sunAlt, sunAz, moonAlt, moonAz, moonPhaseIllum, isWaxing,
-        directSunOnMoon, centerShadow, earthSolarEclipse, obsSolarEclipse,
-        sunsetSolar, obsSolarHour, skySeparation
+        directSunOnMoon, centerShadow, earthSolarEclipse, obsSolarEclipse, isAnnularSolar,
+        umbraHit, umbraNormal3D, umbraWorldPos,
+        sunsetSolar, obsSolarHour, skySeparation, topoSepDeg, moonAngR, sunAngR
       };
     }
 
@@ -1887,7 +2048,8 @@
       const bufW = Math.max(24, Math.round(visW * dprScale * scaleFit));
       const bufH = Math.max(24, Math.round(visH * dprScale * scaleFit));
 
-      const cacheKey = `${bufW}|${bufH}|${xMin}|${yMin}|${visW}|${visH}|${px.toFixed(1)}|${py.toFixed(1)}|${r.toFixed(1)}|${cam.pos.x.toFixed(2)}|${cam.pos.y.toFixed(2)}|${cam.pos.z.toFixed(2)}|${sys.earthX.x.toFixed(4)}|${sys.earthX.z.toFixed(4)}|${sys.earthToSun.x.toFixed(3)}|${sys.earthToSun.z.toFixed(3)}|${sys.moonPos.x.toFixed(2)}|${sys.moonPos.z.toFixed(2)}|${interacting?1:0}`;
+      const uKey = sys.umbraHit ? `${sys.umbraHit.lat.toFixed(1)}_${sys.umbraHit.lon.toFixed(1)}` : '';
+      const cacheKey = `${bufW}|${bufH}|${xMin}|${yMin}|${visW}|${visH}|${px.toFixed(1)}|${py.toFixed(1)}|${r.toFixed(1)}|${cam.pos.x.toFixed(2)}|${cam.pos.y.toFixed(2)}|${cam.pos.z.toFixed(2)}|${sys.earthX.x.toFixed(4)}|${sys.earthX.z.toFixed(4)}|${sys.earthToSun.x.toFixed(3)}|${sys.earthToSun.z.toFixed(3)}|${uKey}|${interacting?1:0}`;
       if (cacheKey === earthCacheKey && earthCacheDraw) {
         ctx.drawImage(earthBufCanvas, earthCacheDraw.x, earthCacheDraw.y, earthCacheDraw.w, earthCacheDraw.h);
         return;
@@ -1908,7 +2070,7 @@
       const eyX = sys.earthY.x, eyY = sys.earthY.y, eyZ = sys.earthY.z;
       const ezX = sys.earthAxis.x, ezY = sys.earthAxis.y, ezZ = sys.earthAxis.z;
       const hv = norm(add(sys.earthToSun, toCam));
-      const checkSolarEclipse = dot(sys.earthToMoon, sys.earthToSun) > 0.7;
+      const uNorm = sys.umbraNormal3D;
 
       const invR = 1 / r;
       const inv2Pi = 1 / (Math.PI * 2), invPi = 1 / Math.PI;
@@ -1985,14 +2147,14 @@
           }
 
           let eclipseFactor = 1.0;
-          if (checkSolarEclipse && ndlGeo > 0) {
-            const pX = sys.earthPos.x + wx * R_EARTH - sys.moonPos.x;
-            const pY = sys.earthPos.y + wy * R_EARTH - sys.moonPos.y;
-            const pZ = sys.earthPos.z + wz * R_EARTH - sys.moonPos.z;
-            const proj = pX * lx + pY * ly + pZ * lz;
-            if (proj < 0) {
-              const perp = Math.hypot(pX - proj * lx, pY - proj * ly, pZ - proj * lz);
-              if (perp < R_MOON * 1.15) eclipseFactor = clamp((perp - R_MOON * 0.45) / (R_MOON * 0.7), 0.14, 1.0);
+          if (uNorm && ndlGeo > -0.02) {
+            const dU = wx * uNorm.x + wy * uNorm.y + wz * uNorm.z;
+            if (dU > 0.925) {
+              const ang = Math.acos(Math.min(1, dU));
+              // Realistic tight dark totality umbra dot (~0.045 rad ≈ 280 km) + soft penumbra halo
+              if (ang < 0.045) eclipseFactor = 0.08;
+              else if (ang < 0.085) eclipseFactor = lerp(0.08, 0.48, (ang - 0.045) / 0.040);
+              else if (ang < 0.36) eclipseFactor = lerp(0.48, 1.0, (ang - 0.085) / 0.275);
             }
           }
 
@@ -2047,7 +2209,7 @@
       const bufW = Math.max(22, Math.round(visW * dprScale * scaleFit));
       const bufH = Math.max(22, Math.round(visH * dprScale * scaleFit));
 
-      const cacheKey = `${bufW}|${bufH}|${xMin}|${yMin}|${visW}|${visH}|${px.toFixed(1)}|${py.toFixed(1)}|${r.toFixed(1)}|${cam.pos.x.toFixed(2)}|${cam.pos.y.toFixed(2)}|${cam.pos.z.toFixed(2)}|${sys.moonPos.x.toFixed(2)}|${sys.moonPos.y.toFixed(2)}|${sys.moonPos.z.toFixed(2)}|${sys.earthPos.x.toFixed(2)}|${sys.earthPos.z.toFixed(2)}|${sys.moonToSun.x.toFixed(3)}|${sys.moonToSun.z.toFixed(3)}|${interacting?1:0}`;
+      const cacheKey = `${bufW}|${bufH}|${xMin}|${yMin}|${visW}|${visH}|${px.toFixed(1)}|${py.toFixed(1)}|${r.toFixed(1)}|${cam.pos.x.toFixed(2)}|${cam.pos.y.toFixed(2)}|${cam.pos.z.toFixed(2)}|${sys.moonPos.x.toFixed(2)}|${sys.moonPos.y.toFixed(2)}|${sys.moonPos.z.toFixed(2)}|${sys.earthPos.x.toFixed(2)}|${sys.earthPos.z.toFixed(2)}|${sys.moonToSun.x.toFixed(3)}|${sys.moonToSun.z.toFixed(3)}|${sys.directSunOnMoon.toFixed(2)}|${interacting?1:0}`;
       if (cacheKey === moonCacheKey && moonCacheDraw) {
         ctx.drawImage(moonBufCanvas, moonCacheDraw.x, moonCacheDraw.y, moonCacheDraw.w, moonCacheDraw.h);
         return;
@@ -2068,6 +2230,7 @@
       const mTrueUp = cross(mForward, mRight);
 
       const lx = sys.moonToSun.x, ly = sys.moonToSun.y, lz = sys.moonToSun.z;
+      const sunFrac = sys.directSunOnMoon;
       const invR = 1 / r;
       const inv2Pi = 1 / (Math.PI * 2), invPi = 1 / Math.PI;
       const wMask = MTEX_W - 1, hMax = MTEX_H - 1;
@@ -2137,10 +2300,9 @@
             ndl = ndlB * gate;
           }
 
-          const sh = sampleEarthShadow(v3(sys.moonPos.x + wx * R_MOON, sys.moonPos.y + wy * R_MOON, sys.moonPos.z + wz * R_MOON), sys.earthPos, sys.antiSunDir);
           // Lunar regolith has Lommel-Seeliger-like crisp contrast near the terminator
-          const direct = Math.pow(ndl, 0.70) * sh.sunFrac;
-          const umbraTint = sh.inPenumbra ? (1 - sh.sunFrac) * Math.max(0, ndlGeo) : 0;
+          const direct = Math.pow(ndl, 0.70) * sunFrac;
+          const umbraTint = sunFrac < 0.99 ? (1 - sunFrac) * Math.max(0, ndlGeo) : 0;
 
           const cr = alb * (0.075 + direct * 1.08) + umbraTint * 82;
           const cg = alb * (0.082 + direct * 1.07) + umbraTint * 24;
@@ -2260,7 +2422,7 @@
         const a = (i / 110) * Math.PI * 2;
         const incY = Math.sin(MOON_INCLINATION_3D) * Math.sin(a - sys.moonNodeAngle);
         const h = Math.sqrt(Math.max(0, 1 - incY * incY));
-        const r = moonOrbitRadius(a) - BARY_WOBBLE;
+        const r = moonOrbitRadius(a, sys.moonPerigeeAngle) - BARY_WOBBLE;
         const p = cam.project(v3(sys.baryPos.x + r * h * Math.cos(a), sys.baryPos.y + r * incY, sys.baryPos.z - r * h * Math.sin(a)));
         if (!p) { started = false; continue; }
         if (!started) { ctx.moveTo(p.x, p.y); started = true; } else ctx.lineTo(p.x, p.y);
@@ -2268,10 +2430,10 @@
       ctx.stroke(); ctx.setLineDash([]);
 
       if (state.camDist < 34) {
-        for (const m of [{ a: state.moonPerigeeAngle, label: 'Perigee' }, { a: state.moonPerigeeAngle + Math.PI, label: 'Apogee' }]) {
+        for (const m of [{ a: sys.moonPerigeeAngle, label: 'Perigee' }, { a: sys.moonPerigeeAngle + Math.PI, label: 'Apogee' }]) {
           const incY = Math.sin(MOON_INCLINATION_3D) * Math.sin(m.a - sys.moonNodeAngle);
           const h = Math.sqrt(Math.max(0, 1 - incY * incY));
-          const r = moonOrbitRadius(m.a) - BARY_WOBBLE;
+          const r = moonOrbitRadius(m.a, sys.moonPerigeeAngle) - BARY_WOBBLE;
           const p = cam.project(v3(sys.baryPos.x + r * h * Math.cos(m.a), sys.baryPos.y + r * incY, sys.baryPos.z - r * h * Math.sin(m.a)));
           if (!p) continue;
           ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
@@ -2334,30 +2496,30 @@
         ctx.restore();
       }
 
-      // Moon's tapering umbra shadow cone onto Earth during a Solar Eclipse
-      if (sys.earthSolarEclipse) {
-        const mLen = Math.max(1.2, len(sub(sys.earthPos, sys.moonPos)) - R_EARTH * 0.75);
-        const mPerp = norm(cross(sys.antiSunDir, norm(sub(cam.pos, sys.moonPos))));
-        const mEnd = add(sys.moonPos, mul(sys.antiSunDir, mLen));
+      // Moon's tapering umbra cone terminating at the real sub-umbra dot on Earth during a Solar Eclipse
+      if (sys.umbraWorldPos) {
+        const axis = norm(sub(sys.umbraWorldPos, sys.moonPos));
+        const mPerp = norm(cross(axis, norm(sub(cam.pos, sys.moonPos))));
+        const mEnd = sys.umbraWorldPos;
         const mPts = [
-          cam.project(add(sys.moonPos, mul(mPerp, R_MOON * 0.95))),
-          cam.project(add(mEnd, mul(mPerp, R_MOON * 0.24))),
-          cam.project(add(mEnd, mul(mPerp, -R_MOON * 0.24))),
-          cam.project(add(sys.moonPos, mul(mPerp, -R_MOON * 0.95)))
+          cam.project(add(sys.moonPos, mul(mPerp, R_MOON * 0.94))),
+          cam.project(add(mEnd, mul(mPerp, R_MOON * 0.06))),
+          cam.project(add(mEnd, mul(mPerp, -R_MOON * 0.06))),
+          cam.project(add(sys.moonPos, mul(mPerp, -R_MOON * 0.94)))
         ];
         if (mPts.every(Boolean)) {
           ctx.save();
           const gM = ctx.createLinearGradient(mPts[0].x, mPts[0].y, mPts[1].x, mPts[1].y);
-          gM.addColorStop(0, 'rgba(2, 6, 23, 0.78)'); gM.addColorStop(1, 'rgba(15, 23, 42, 0.42)');
+          gM.addColorStop(0, 'rgba(2, 6, 23, 0.80)'); gM.addColorStop(1, 'rgba(15, 23, 42, 0.50)');
           ctx.fillStyle = gM;
           ctx.beginPath(); ctx.moveTo(mPts[0].x, mPts[0].y); ctx.lineTo(mPts[1].x, mPts[1].y);
           ctx.lineTo(mPts[2].x, mPts[2].y); ctx.lineTo(mPts[3].x, mPts[3].y); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = 'rgba(251, 113, 133, 0.55)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.58)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
           ctx.beginPath(); ctx.moveTo(mPts[0].x, mPts[0].y); ctx.lineTo(mPts[1].x, mPts[1].y);
           ctx.moveTo(mPts[3].x, mPts[3].y); ctx.lineTo(mPts[2].x, mPts[2].y); ctx.stroke();
           if (state.overlays.labels && state.camDist < 28) {
-            const mp = cam.project(add(sys.moonPos, mul(sys.antiSunDir, mLen * 0.55)));
-            if (mp) drawBodyLabel(ctx, mp.x, mp.y - 16, "Moon's Umbra Shadow", '#fda4af', true);
+            const mp = cam.project(add(mul(sys.moonPos, 0.55), mul(mEnd, 0.45)));
+            if (mp) drawBodyLabel(ctx, mp.x, mp.y - 16, "Moon's Umbra Cone", '#fda4af', true);
           }
           ctx.restore();
         }
@@ -2580,7 +2742,7 @@
           drawLightRay(sctx, cam, sunToMoonStart, moonSunSide, '#f59e0b', false, 3, '#fde68a', sys.directSunOnMoon < 0.9 ? 'Partial Shadow' : (sunEclipsedAtObs ? 'Sunlight Blocked by Moon' : 'Sunlight → Moon'));
         }
         if (sunEclipsedAtObs) {
-          drawLightRay(sctx, cam, moonObsSide, sys.obsPos, '#fb7185', true, 0, '#fda4af', `Total Eclipse at ${state.cityName}`);
+          drawLightRay(sctx, cam, moonObsSide, sys.obsPos, '#fb7185', true, 0, '#fda4af', `${sys.isAnnularSolar ? 'Annular' : 'Total'} Eclipse at ${state.cityName}`);
         } else if (sunVisible) {
           drawLightRay(sctx, cam, sunToObsStart, sys.obsPos, '#fbbf24', false, 3, '#fef08a', `Sunlight → ${state.cityName}`);
         }
@@ -2600,7 +2762,8 @@
       const pix = Math.round(size * dpr);
       if (moonInsetCanvas.width !== pix) { moonInsetCanvas.width = pix; moonInsetCanvas.height = pix; }
 
-      const key = `${pix}|${sys.moonPhaseIllum.toFixed(3)}|${sys.isWaxing?1:0}|${sys.directSunOnMoon.toFixed(3)}|${sys.centerShadow.perp.toFixed(2)}`;
+      const southHemi = state.obsLat < 0 ? 1 : 0;
+      const key = `${pix}|${southHemi}|${sys.moonPhaseIllum.toFixed(3)}|${sys.isWaxing?1:0}|${sys.directSunOnMoon.toFixed(3)}|${sys.centerShadow.perp.toFixed(2)}`;
       if (key === insetCacheKey) return;
       insetCacheKey = key;
 
@@ -2613,16 +2776,17 @@
       glow.addColorStop(1, 'rgba(0,0,0,0)');
       mctx.fillStyle = glow; mctx.fillRect(0, 0, size, size);
 
-      // Raytrace the Earth-facing near side of our 1024x512 lunar map with sculpted craters!
+      // Raytrace the Earth-facing near side of our 1024x512 lunar map (flipped 180° in Southern Hemisphere!)
       const bSz = Math.round(r * 2 * dpr);
       if (insetBufCanvas.width !== bSz) { insetBufCanvas.width = bSz; insetBufCanvas.height = bSz; }
       const img = insetBufCtx.createImageData(bSz, bSz);
       const data = img.data;
 
-      // Sun direction in Earth-facing Moon coordinates (+Z toward Earth, +X right/West, +Y North)
+      // In Northern Hemisphere: Waxing lit on RIGHT (+X); in Southern Hemisphere: flipped 180°, Waxing lit on LEFT (-X)
+      const hemiSign = southHemi ? -1 : 1;
       const phaseAngle = Math.acos(clamp(sys.moonPhaseIllum * 2 - 1, -1, 1)); // 0=Full (+Z), PI=New (-Z)
-      const lx = Math.sin(phaseAngle) * (sys.isWaxing ? 1 : -1);
-      const ly = 0.08;
+      const lx = Math.sin(phaseAngle) * (sys.isWaxing ? 1 : -1) * hemiSign;
+      const ly = 0.08 * hemiSign;
       const lz = Math.cos(phaseAngle);
       const lInv = 1 / Math.hypot(lx, ly, lz);
       const Lx = lx * lInv, Ly = ly * lInv, Lz = lz * lInv;
@@ -2643,8 +2807,10 @@
           if (r2 >= 1) continue;
           const nz = Math.sqrt(1 - r2);
 
-          const lat = Math.asin(clamp(ny, -1, 1));
-          const lon = Math.atan2(nx, nz);
+          // Sample lunar surface flipped 180° when observer is in Southern Hemisphere
+          const sx = nx * hemiSign, sy = ny * hemiSign;
+          const lat = Math.asin(clamp(sy, -1, 1));
+          const lon = Math.atan2(sx, nz);
           const u = ((lon * inv2Pi) + 0.5) * MTEX_W;
           const v = clamp((0.5 - lat * invPi) * MTEX_H, 0, hMax - 0.001);
           const x0 = u | 0, y0 = v | 0;
@@ -2654,7 +2820,7 @@
           const hR = moonHeight[y0 * MTEX_W + ((x0 + 1) & wMask)];
           const hU = moonHeight[(y0 > 0 ? y0 - 1 : 0) * MTEX_W + (x0 & wMask)];
           const hD = moonHeight[(y0 < hMax ? y0 + 1 : hMax) * MTEX_W + (x0 & wMask)];
-          const dLon = (hR - hL) * 0.022, dLat = (hU - hD) * 0.022;
+          const dLon = (hR - hL) * 0.022 * hemiSign, dLat = (hU - hD) * 0.022 * hemiSign;
 
           const bx = nx - dLon * nz, by = ny - dLat * nz, bz = nz + dLon * nx + dLat * ny;
           const bInv = 1 / (Math.hypot(bx, by, bz) || 1);
@@ -2712,8 +2878,14 @@
         kctx.globalAlpha = 1;
       }
 
+      // True 360° horizon panorama:
+      // Northern Hemisphere faces South (centerAz=180°): N (0%) — E (25%) — S (50%) — W (75%) — N (100%)
+      // Southern Hemisphere faces North (centerAz=0°):   S (0%) — W (25%) — N (50%) — E (75%) — S (100%)
+      const northHemi = state.obsLat >= 0;
+      const centerAz = northHemi ? 180 : 0;
+      const padX = 14, spanW = w - padX * 2;
       const projectSky = (altDeg, azDeg) => ({
-        x: w * 0.5 + Math.sin(azDeg * DEG) * Math.cos(clamp(altDeg, -40, 89) * DEG) * (w * 0.41),
+        x: padX + (0.5 + wrap180(azDeg - centerAz) / 360) * spanW,
         y: horizonY - (altDeg / 90) * skyH
       });
 
@@ -2725,15 +2897,16 @@
         kctx.fillStyle = sg; kctx.fillRect(0, 0, w, horizonY);
       }
 
-      kctx.save(); kctx.strokeStyle = dayT > 0.4 ? 'rgba(255,255,255,0.22)' : 'rgba(148,163,184,0.16)'; kctx.lineWidth = 1; kctx.setLineDash([3, 4]);
-      for (const deg of [30, 60]) { const y = horizonY - (deg / 90) * skyH; kctx.beginPath(); kctx.moveTo(10, y); kctx.lineTo(w - 10, y); kctx.stroke(); }
+      kctx.save(); kctx.strokeStyle = dayT > 0.4 ? 'rgba(255,255,255,0.20)' : 'rgba(148,163,184,0.15)'; kctx.lineWidth = 1; kctx.setLineDash([3, 4]);
+      for (const deg of [30, 60]) { const y = horizonY - (deg / 90) * skyH; kctx.beginPath(); kctx.moveTo(padX, y); kctx.lineTo(w - padX, y); kctx.stroke(); }
+      for (const frac of [0.25, 0.5, 0.75]) { const gx = padX + frac * spanW; kctx.beginPath(); kctx.moveTo(gx, 6); kctx.lineTo(gx, horizonY); kctx.stroke(); }
       kctx.restore();
 
       kctx.save(); kctx.beginPath(); kctx.rect(0, 0, w, horizonY); kctx.clip();
       const moonPt = projectSky(sys.moonAlt, sys.moonAz);
 
-      if (eclipseDark > 0.65 && sys.sunAlt > -2) {
-        // Total Solar Eclipse: luminous pearly solar corona + black lunar disc covering the Sun!
+      if (eclipseDark > 0.85 && sys.sunAlt > -2) {
+        // Total (or Annular) Solar Eclipse: pearly corona + black lunar disc covering the Sun!
         const sr = 10.5;
         const cor = kctx.createRadialGradient(sunPt.x, sunPt.y, sr * 0.92, sunPt.x, sunPt.y, sr * 3.8);
         cor.addColorStop(0, 'rgba(255,255,255,0.98)');
@@ -2742,7 +2915,6 @@
         cor.addColorStop(1, 'rgba(186,230,253,0)');
         kctx.fillStyle = cor; kctx.beginPath(); kctx.arc(sunPt.x, sunPt.y, sr * 3.8, 0, Math.PI * 2); kctx.fill();
 
-        // Subtle coronal streamers
         kctx.save(); kctx.translate(sunPt.x, sunPt.y); kctx.strokeStyle = 'rgba(224,242,254,0.34)'; kctx.lineWidth = 1.6;
         for (let i = 0; i < 8; i++) {
           const ang = (i / 8) * Math.PI * 2 + 0.25;
@@ -2751,13 +2923,17 @@
         }
         kctx.restore();
 
-        // Black silhouette of the Moon completely covering the Sun + thin bright chromosphere rim
-        kctx.fillStyle = '#030712';
-        kctx.beginPath(); kctx.arc(sunPt.x, sunPt.y, sr, 0, Math.PI * 2); kctx.fill();
-        kctx.strokeStyle = 'rgba(254,249,195,0.85)'; kctx.lineWidth = 1.1; kctx.stroke();
+        if (sys.isAnnularSolar) {
+          kctx.fillStyle = '#fef08a'; kctx.beginPath(); kctx.arc(sunPt.x, sunPt.y, sr, 0, Math.PI * 2); kctx.fill();
+          kctx.fillStyle = '#030712'; kctx.beginPath(); kctx.arc(sunPt.x, sunPt.y, sr * 0.82, 0, Math.PI * 2); kctx.fill();
+        } else {
+          kctx.fillStyle = '#030712'; kctx.beginPath(); kctx.arc(sunPt.x, sunPt.y, sr, 0, Math.PI * 2); kctx.fill();
+          kctx.strokeStyle = 'rgba(254,249,195,0.85)'; kctx.lineWidth = 1.1; kctx.stroke();
+        }
 
         kctx.font = '700 11px system-ui, sans-serif'; kctx.textAlign = 'center'; kctx.fillStyle = '#fef3c7';
-        kctx.fillText('Total Solar Eclipse', sunPt.x, Math.max(13, sunPt.y - sr - 8));
+        const lx = clamp(sunPt.x, 58, w - 58);
+        kctx.fillText(sys.isAnnularSolar ? 'Annular Solar Eclipse' : 'Total Solar Eclipse', lx, Math.max(13, sunPt.y - sr - 8));
       } else {
         if (sys.sunAlt > -5) {
           const sr = 9.5;
@@ -2777,9 +2953,12 @@
             kctx.fillStyle = mg; kctx.beginPath(); kctx.arc(moonPt.x, moonPt.y, mr * 2.5, 0, Math.PI * 2); kctx.fill();
           }
           kctx.save(); kctx.translate(moonPt.x, moonPt.y);
-          kctx.fillStyle = eclipseDark > 0.15 ? 'rgba(3,7,18,0.92)' : (dayT > 0.35 ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.72)');
+          kctx.fillStyle = eclipseDark > 0.10 ? 'rgba(3,7,18,0.92)' : (dayT > 0.35 ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.72)');
           kctx.beginPath(); kctx.arc(0, 0, mr, 0, Math.PI * 2); kctx.fill();
-          kctx.rotate(Math.atan2(sunPt.y - moonPt.y, sunPt.x - moonPt.x));
+          // Orient illuminated limb directly toward the Sun on the panorama (wrap-aware!)
+          const dSunX = wrap180(sys.sunAz - sys.moonAz) * (spanW / 360);
+          const dSunY = sunPt.y - moonPt.y;
+          kctx.rotate(Math.atan2(dSunY, dSunX));
           const cosP = sys.moonPhaseIllum * 2 - 1, rx = Math.abs(cosP) * mr;
           kctx.beginPath(); kctx.arc(0, 0, mr, -Math.PI / 2, Math.PI / 2, false);
           if (cosP >= 0) kctx.ellipse(0, 0, rx, mr, 0, Math.PI / 2, -Math.PI / 2, false);
@@ -2790,15 +2969,15 @@
 
           kctx.font = '600 11px system-ui, sans-serif'; kctx.textAlign = 'center';
           kctx.fillStyle = s < 0.2 ? '#fda4af' : (dayT > 0.45 ? 'rgba(255,255,255,0.92)' : '#e2e8f0');
-          if (eclipseDark <= 0.15) {
+          if (eclipseDark <= 0.10) {
             const nearSun = sys.sunAlt > -2 && Math.hypot(sunPt.x - moonPt.x, sunPt.y - moonPt.y) < 42;
             const labelY = nearSun && moonPt.y >= sunPt.y ? Math.min(horizonY - 5, moonPt.y + mr + 11) : Math.max(13, moonPt.y - mr - 5);
-            kctx.fillText(s < 0.2 ? 'Moon (Shadow)' : 'Moon', moonPt.x, labelY);
+            kctx.fillText(s < 0.2 ? 'Moon (Shadow)' : 'Moon', clamp(moonPt.x, 34, w - 34), labelY);
           }
         }
         if (sys.sunAlt > -2) {
           kctx.font = '600 11px system-ui, sans-serif'; kctx.textAlign = 'center'; kctx.fillStyle = '#fef3c7';
-          kctx.fillText(eclipseDark > 0.15 ? 'Partial Solar Eclipse' : 'Sun', sunPt.x, Math.max(13, sunPt.y - 15));
+          kctx.fillText(eclipseDark > 0.10 ? 'Partial Solar Eclipse' : 'Sun', clamp(sunPt.x, 48, w - 48), Math.max(13, sunPt.y - 15));
         }
       }
       kctx.restore();
@@ -2816,20 +2995,28 @@
       kctx.beginPath(); kctx.moveTo(0, horizonY); kctx.lineTo(w, horizonY); kctx.stroke();
 
       const drawBelowHint = (pt, label, color) => {
-        const yC = clamp(pt.y, horizonY + 12, h - 13);
+        const yC = clamp(pt.y, horizonY + 13, h - 13);
+        const xC = clamp(pt.x, 12, w - 12);
         kctx.save(); kctx.strokeStyle = color; kctx.setLineDash([2, 2]); kctx.lineWidth = 1.2;
-        kctx.beginPath(); kctx.arc(pt.x, yC, 4.5, 0, Math.PI * 2); kctx.stroke();
-        kctx.font = '500 10px system-ui, sans-serif'; kctx.fillStyle = color; kctx.textAlign = 'center';
-        kctx.fillText(`${label} below horizon`, clamp(pt.x, 54, w - 54), Math.min(h - 3, yC + 12));
+        kctx.beginPath(); kctx.arc(xC, yC, 4, 0, Math.PI * 2); kctx.stroke();
+        kctx.font = '500 9.5px system-ui, sans-serif'; kctx.fillStyle = color; kctx.textAlign = 'center';
+        kctx.fillText(`${label} below`, clamp(xC, 36, w - 36), Math.min(h - 2, yC + 11));
         kctx.restore();
       };
       if (sys.moonAlt <= -1) drawBelowHint(moonPt, 'Moon', '#fda4af');
       if (sys.sunAlt <= -1) drawBelowHint(sunPt, 'Sun', '#fcd34d');
 
-      kctx.font = '700 11px system-ui, sans-serif';
-      kctx.fillStyle = 'rgba(226,232,240,0.85)'; kctx.textAlign = 'left'; kctx.fillText('W', 10, horizonY + 14);
-      kctx.textAlign = 'center'; kctx.fillStyle = 'rgba(148,163,184,0.8)'; kctx.fillText(state.obsLat >= 0 ? 'S / Overhead' : 'N / Overhead', w * 0.5, horizonY + 14);
-      kctx.textAlign = 'right'; kctx.fillStyle = 'rgba(226,232,240,0.85)'; kctx.fillText('E', w - 10, horizonY + 14);
+      // Accurate 360° Compass Strip: N — E — S — W — N (North Hemi) or S — W — N — E — S (South Hemi)
+      const ticks = northHemi
+        ? [{ f: 0, l: 'N' }, { f: 0.25, l: 'E' }, { f: 0.5, l: 'S' }, { f: 0.75, l: 'W' }, { f: 1, l: 'N' }]
+        : [{ f: 0, l: 'S' }, { f: 0.25, l: 'W' }, { f: 0.5, l: 'N' }, { f: 0.75, l: 'E' }, { f: 1, l: 'S' }];
+      kctx.font = '700 10.5px system-ui, sans-serif';
+      kctx.textAlign = 'center';
+      for (const t of ticks) {
+        const tx = padX + t.f * spanW;
+        kctx.fillStyle = (t.f === 0.5) ? '#f8fafc' : 'rgba(203,213,225,0.82)';
+        kctx.fillText(t.l, tx, horizonY + 11);
+      }
     }
 
     // =========================================================
@@ -2876,19 +3063,17 @@
     };
 
     function updateReadouts(sys) {
-      const localHour = wrap24(state.utcHour + state.tzOffset);
-      const tzSign = state.tzOffset >= 0 ? '+' : '';
       els.skyTitle.textContent = `Sky View from ${state.cityName}`;
-      els.skyTimeBadge.textContent = `${formatHour(localHour)} UTC${tzSign}${state.tzOffset}`;
-      els.seasonBadge.textContent = `${seasonFromAngle(state.earthAngle)} · ${formatDateShort(state.dateMonth, state.dateDay)}`;
+      els.skyTimeBadge.textContent = `${formatHour(sys.localHour)} ${sys.tzLabel}`;
+      els.seasonBadge.textContent = `${seasonFromAngle(sys.earthAngle)} · ${formatDateShort(sys.localMonth, sys.localDay)}`;
       const sunDistTag = sys.earthSunDistMkm < 147.8 ? ' (Near Perihelion)' : (sys.earthSunDistMkm > 151.4 ? ' (Near Aphelion)' : '');
       els.earthSunDistReadout.textContent = `${sys.earthSunDistMkm.toFixed(1)}M km${sunDistTag}`;
       els.legendCity.textContent = state.cityName;
 
       let sunExtra = '';
-      if (sys.sunAlt > 0 && sys.obsSolarEclipse > 0.65) {
-        sunExtra = ' (Totality)';
-      } else if (sys.sunAlt > 0 && sys.obsSolarEclipse > 0.15) {
+      if (sys.sunAlt > 0 && sys.obsSolarEclipse > 0.85) {
+        sunExtra = sys.isAnnularSolar ? ' (Annular)' : ' (Totality)';
+      } else if (sys.sunAlt > 0 && sys.obsSolarEclipse > 0.10) {
         sunExtra = ' (Partial Eclipse)';
       } else if (sys.sunAlt > 0 && sys.obsSolarHour > 12) {
         const hrsLeft = Math.max(0, sys.sunsetSolar - sys.obsSolarHour);
@@ -2903,17 +3088,20 @@
 
       els.sunOnMoonReadout.textContent = `${sunPct}%`;
       els.litFaceReadout.textContent = `${facePct}% ${phase.replace(' Moon', '')}`;
-      const orbitTag = sys.moonDistKm < 372000 ? ' (Perigee)' : (sys.moonDistKm > 396000 ? ' (Apogee)' : '');
+      const orbitTag = sys.moonDistKm < 370000 ? ' (Perigee)' : (sys.moonDistKm > 398000 ? ' (Apogee)' : '');
       els.moonDistReadout.textContent = `${sys.moonDistKm.toLocaleString()} km${orbitTag}`;
 
       if (sys.directSunOnMoon < 0.12) {
         els.shadowStatusReadout.textContent = 'Total Lunar Eclipse';
         els.shadowStatusReadout.className = 'text-rose';
-      } else if (sys.directSunOnMoon < 0.96) {
-        els.shadowStatusReadout.textContent = 'Partial Shadow';
+      } else if (sys.directSunOnMoon < 0.72) {
+        els.shadowStatusReadout.textContent = 'Partial Lunar Eclipse';
         els.shadowStatusReadout.className = 'text-amber';
-      } else if (sys.obsSolarEclipse > 0.65) {
-        els.shadowStatusReadout.textContent = 'Moon Umbra on You';
+      } else if (sys.directSunOnMoon < 0.96) {
+        els.shadowStatusReadout.textContent = 'Penumbral Shadow';
+        els.shadowStatusReadout.className = 'text-amber';
+      } else if (sys.obsSolarEclipse > 0.85) {
+        els.shadowStatusReadout.textContent = sys.isAnnularSolar ? 'Antumbra on You' : 'Moon Umbra on You';
         els.shadowStatusReadout.className = 'text-rose';
       } else if (sys.earthSolarEclipse) {
         els.shadowStatusReadout.textContent = 'Moon Shadow on Earth';
@@ -2924,22 +3112,24 @@
       }
 
       const moonUp = sys.moonAlt > 0, sunUp = sys.sunAlt > 0;
-      if (sunUp && sys.obsSolarEclipse > 0.65) {
-        els.visibilityBadge.textContent = 'Total Solar Eclipse';
-        els.explanationText.textContent = `The New Moon aligns directly between the Sun and ${state.cityName}, casting its dark umbra shadow onto Earth. Sunlight is completely blocked at your pin — turning midday into deep twilight and revealing the Sun's glowing corona while the Moon's dark silhouette covers the Sun.`;
-      } else if (sunUp && sys.obsSolarEclipse > 0.15) {
+      if (sunUp && sys.obsSolarEclipse > 0.85) {
+        els.visibilityBadge.textContent = sys.isAnnularSolar ? 'Annular Solar Eclipse' : 'Total Solar Eclipse';
+        els.explanationText.textContent = sys.isAnnularSolar
+          ? `The Moon is aligned directly in front of the Sun from ${state.cityName}, but near apogee its apparent disc is slightly smaller than the Sun's — leaving a blazing ring of fire in the sky.`
+          : `The New Moon aligns directly between the Sun and ${state.cityName}, casting its tight ~280 km umbra dot onto Earth. Sunlight is completely blocked at your pin — turning daylight into deep twilight and revealing the Sun's glowing corona.`;
+      } else if (sunUp && sys.obsSolarEclipse > 0.10) {
         els.visibilityBadge.textContent = 'Partial Solar Eclipse';
         els.explanationText.textContent = `The Moon is passing across the Sun's disc from ${state.cityName}, casting a partial shadow onto Earth's sunlit side. Notice the dark shadow spot on the 3D globe and the dimmed sky above.`;
       } else if (sys.directSunOnMoon < 0.12) {
-        els.visibilityBadge.textContent = moonUp ? 'Eclipsed · No Sun' : 'Eclipsed · Hidden';
-        els.explanationText.textContent = `The Moon is directly behind Earth inside Earth's dark umbra shadow cone (${sunPct}% direct sunlight). Earth blocks the Sun's rays before they reach the Moon, leaving only a faint coppery glow. This happens during eclipse seasons when Earth carries the Moon's 5.1° tilted orbit across the Sun–Earth line.`;
-      } else if (sys.directSunOnMoon < 0.92) {
-        els.visibilityBadge.textContent = 'Partial Eclipse';
-        els.explanationText.textContent = `Earth is partially blocking direct sunlight from reaching the Moon (${sunPct}% direct sun). Watch Earth's curved shadow sweep across the Moon in 3D and in the closeup above.`;
+        els.visibilityBadge.textContent = moonUp ? 'Eclipsed · Blood Moon' : 'Eclipsed · Hidden';
+        els.explanationText.textContent = `The Moon is inside Earth's dark umbra shadow cone (${sunPct}% direct sunlight). Earth blocks the Sun's rays before they reach the Moon, leaving only a coppery red glow refracted through Earth's atmosphere.`;
+      } else if (sys.directSunOnMoon < 0.94) {
+        els.visibilityBadge.textContent = sys.directSunOnMoon < 0.72 ? 'Partial Lunar Eclipse' : 'Penumbral Eclipse';
+        els.explanationText.textContent = `Earth is partially blocking direct sunlight from reaching the Moon (${sunPct}% direct sun). Watch Earth's shadow sweep across the Moon in 3D and in the closeup above.`;
       } else if (facePct < 5) {
         els.visibilityBadge.textContent = sys.earthSolarEclipse ? 'Solar Eclipse on Earth' : 'Not Visible · Dark Side';
         els.explanationText.textContent = sys.earthSolarEclipse
-          ? `The Moon is directly between the Sun and Earth, casting its dark umbra shadow onto Earth's sunlit side. Rotate Earth's clock or pick a pin inside the dark shadow spot to experience Total Solar Eclipse!`
+          ? `The Moon is directly between the Sun and Earth, casting its tight dark umbra dot onto Earth's sunlit side. Tap Pick on Earth inside the dark spot to stand directly in totality!`
           : `The Moon is between the Sun and Earth (${phase}). Direct sunlight hits its far side, leaving only ${facePct}% lit toward ${state.cityName} — invisible even when above your horizon.`;
       } else if (!moonUp) {
         els.visibilityBadge.textContent = 'Below Horizon';
@@ -2957,11 +3147,11 @@
     }
 
     function syncInputsFromState() {
-      const dateStr = `${String(state.dateYear).padStart(4,'0')}-${String(state.dateMonth).padStart(2,'0')}-${String(state.dateDay).padStart(2,'0')}`;
+      const loc = getLocalDateParts(state.utcMs);
+      const dateStr = `${String(loc.year).padStart(4,'0')}-${String(loc.month).padStart(2,'0')}-${String(loc.day).padStart(2,'0')}`;
       if (document.activeElement !== els.dateInput) els.dateInput.value = dateStr;
-      const localH = wrap24(state.utcHour + state.tzOffset);
-      if (document.activeElement !== els.timeInput) els.timeInput.value = formatHour(localH);
-      els.timeSlider.value = localH;
+      if (document.activeElement !== els.timeInput) els.timeInput.value = formatHour(loc.hour);
+      els.timeSlider.value = loc.hour;
       if (document.activeElement !== els.latInput) els.latInput.value = state.obsLat.toFixed(1);
       if (document.activeElement !== els.lonInput) els.lonInput.value = state.obsLon.toFixed(1);
     }
@@ -2977,19 +3167,20 @@
       state.camMode = mode;
       state.camVelYaw = 0; state.camVelPitch = 0;
       const sys = computeSystem();
+      const sunSideYaw = Math.atan2(sys.earthToSun.x, sys.earthToSun.z);
       if (mode === 'story') {
         const mid = add(mul(sys.sunPos, 0.34), mul(sys.earthPos, 0.66));
         state.camTargetGoal = { x: mid.x, y: 0.2, z: mid.z + 1.0 };
-        state.camDistGoal = 23.5; state.camYawGoal = -state.earthAngle - 0.45; state.camPitchGoal = 0.42;
+        state.camDistGoal = 23.5; state.camYawGoal = sunSideYaw + 1.12; state.camPitchGoal = 0.42;
       } else if (mode === 'earth') {
         state.camTargetGoal = { ...sys.earthPos };
-        state.camDistGoal = 9.5; state.camYawGoal = -state.earthAngle - 0.35; state.camPitchGoal = 0.36;
+        state.camDistGoal = 9.5; state.camYawGoal = sunSideYaw + 1.22; state.camPitchGoal = 0.36;
       } else if (mode === 'moon') {
         state.camTargetGoal = { ...sys.moonPos };
-        state.camDistGoal = 2.45; state.camYawGoal = -state.earthAngle - 0.38; state.camPitchGoal = 0.24;
+        state.camDistGoal = 2.45; state.camYawGoal = sunSideYaw + 1.18; state.camPitchGoal = 0.24;
       } else if (mode === 'observer') {
         state.camTargetGoal = { ...sys.obsPos };
-        state.camDistGoal = 4.2; state.camYawGoal = -state.earthAngle - 0.25; state.camPitchGoal = 0.32;
+        state.camDistGoal = 4.2; state.camYawGoal = Math.atan2(sys.obsNormal.x, sys.obsNormal.z) + 0.35; state.camPitchGoal = 0.34;
       } else if (mode === 'system') {
         state.camTargetGoal = { x: 0, y: 0, z: 0 };
         state.camDistGoal = 42.0; state.camYawGoal = -0.3; state.camPitchGoal = 0.90;
@@ -3006,50 +3197,51 @@
       state.cityKey = key;
       if (CITIES[key]) {
         const c = CITIES[key];
-        state.cityName = c.name; state.obsLat = c.lat; state.obsLon = c.lon; state.tzOffset = c.tz;
+        state.cityName = c.name; state.obsLat = c.lat; state.obsLon = c.lon;
+        state.ianaTz = c.iana; state.fallbackTz = c.tz;
       } else {
         state.cityName = `${state.obsLat.toFixed(1)}°, ${state.obsLon.toFixed(1)}°`;
-        state.tzOffset = Math.round(state.obsLon / 15);
+        state.ianaTz = null;
+        state.fallbackTz = Math.round(state.obsLon / 15);
       }
       els.citySelect.value = key;
       syncInputsFromState();
       if (state.camMode === 'observer') setCameraMode('observer');
     }
 
-    function setFromUtcTimestamp(utcMs) {
-      const dt = new Date(utcMs);
-      state.utcHour = dt.getUTCHours() + dt.getUTCMinutes() / 60 + dt.getUTCSeconds() / 3600;
-      const loc = new Date(utcMs + state.tzOffset * 3600000);
-      state.dateYear = loc.getUTCFullYear();
-      state.dateMonth = loc.getUTCMonth() + 1;
-      state.dateDay = loc.getUTCDate();
-      syncOrbitsFromTimestamp(utcMs, true);
-    }
-
     function applyPreset(name) {
       state.activePreset = name; state.playing = false; state.pickOnEarth = false; updateCursor();
       if (name === 'cyprus_sunset') {
         selectCity('cyprus');
-        setFromUtcTimestamp(Date.UTC(2026, 11, 20, 13, 45, 0)); // Dec 20, 2026 15:45 Cyprus
+        state.utcMs = Date.UTC(2026, 11, 20, 13, 45, 0); // Dec 20, 2026 15:45 Cyprus (UTC+2)
         setCameraMode('story');
       } else if (name === 'solar_eclipse') {
-        selectCity('cyprus');
-        setFromUtcTimestamp(Date.UTC(2026, 7, 12, 10, 6, 0)); // Aug 12, 2026 real Total Solar Eclipse season (12:06 local Cyprus noon)
-        state.moonAngle = state.earthAngle + Math.PI; // Exact New Moon conjunction at the lunar node
+        // Real Aug 12, 2026 Total Solar Eclipse — Northern Spain totality path (18:27 UTC / 20:27 CEST)
+        state.cityKey = 'custom';
+        state.cityName = 'Spain (Totality)';
+        state.obsLat = 43.1;
+        state.obsLon = -0.8;
+        state.ianaTz = 'Europe/Madrid';
+        state.fallbackTz = 1;
+        els.citySelect.value = 'custom';
+        state.utcMs = Date.UTC(2026, 7, 12, 18, 27, 0);
         const sys = computeSystem();
+        const sunSideYaw = Math.atan2(sys.earthToSun.x, sys.earthToSun.z);
         state.camMode = 'earth';
-        state.camTargetGoal = add(mul(sys.earthPos, 0.72), mul(sys.moonPos, 0.28));
-        state.camDistGoal = 10.2;
-        state.camYawGoal = -state.earthAngle - 0.85;
-        state.camPitchGoal = 0.28;
+        state.camTargetGoal = add(mul(sys.earthPos, 0.76), mul(sys.moonPos, 0.24));
+        state.camDistGoal = 9.2;
+        state.camYawGoal = sunSideYaw + 0.85;
+        state.camPitchGoal = 0.44;
       } else if (name === 'lunar_eclipse') {
-        setFromUtcTimestamp(Date.UTC(2026, 2, 3, 20, 15, 0)); // Mar 3, 2026 real eclipse season
+        // Real Mar 3, 2026 Total Lunar Eclipse — Tokyo evening Blood Moon (11:33 UTC / 20:33 JST)
+        selectCity('tokyo');
+        state.utcMs = Date.UTC(2026, 2, 3, 11, 33, 0);
         setCameraMode('earth');
       } else if (name === 'tilted_full') {
-        setFromUtcTimestamp(Date.UTC(2026, 11, 23, 21, 0, 0)); // Dec 23, 2026 Full Moon (clears shadow)
+        state.utcMs = Date.UTC(2026, 11, 23, 21, 0, 0); // Dec 23, 2026 Full Supermoon (clears shadow)
         setCameraMode('earth');
       } else if (name === 'new_moon') {
-        setFromUtcTimestamp(Date.UTC(2026, 11, 9, 11, 0, 0)); // Dec 9, 2026 New Moon (dark side)
+        state.utcMs = Date.UTC(2026, 11, 9, 11, 0, 0); // Dec 9, 2026 New Moon near apogee
         setCameraMode('story');
       }
       syncInputsFromState(); syncUIButtons();
@@ -3067,6 +3259,8 @@
       });
       document.getElementById('play-icon').textContent = state.playing ? '❚❚' : '▶';
       document.getElementById('play-label').textContent = state.playing ? 'Pause' : 'Play';
+      const speedBtn = document.getElementById('btn-speed');
+      if (speedBtn) speedBtn.textContent = PLAY_SPEEDS[state.playSpeedIdx].label;
 
       const pb = document.getElementById('btn-pick-globe');
       pb.classList.toggle('active', state.pickOnEarth);
@@ -3172,7 +3366,8 @@
           state.obsLon = clamp(Math.round(Math.atan2(dot(n, sys.earthY), dot(n, sys.earthX)) * RAD * 10) / 10, -180, 180);
           state.cityKey = 'custom';
           state.cityName = `${state.obsLat.toFixed(1)}°, ${state.obsLon.toFixed(1)}°`;
-          state.tzOffset = Math.round(state.obsLon / 15);
+          state.ianaTz = null;
+          state.fallbackTz = Math.round(state.obsLon / 15);
           state.pickOnEarth = false;
           els.citySelect.value = 'custom';
           syncInputsFromState(); syncUIButtons(); updateCursor();
@@ -3186,7 +3381,12 @@
         state.dragMode = 'sun';
         showSunAnchoredToast();
       } else if (hit === 'earth') {
-        state.dragMode = 'earth'; state.activePreset = null; state.playing = false; syncUIButtons();
+        const sys = computeSystem();
+        state.dragMode = 'earth';
+        state.dragStartLoc = getLocalDateParts(state.utcMs);
+        state.dragPrevAngle = sys.earthAngle;
+        state.dragAngleAccum = 0;
+        state.activePreset = null; state.playing = false; syncUIButtons();
       } else if (hit === 'moon') {
         state.dragMode = 'moon'; state.activePreset = null; state.playing = false; syncUIButtons();
       } else {
@@ -3267,23 +3467,26 @@
       const hitPlane = cam.rayPlaneY(pt.x, pt.y, 0);
       if (!hitPlane) return;
 
-      if (state.dragMode === 'earth') {
+      if (state.dragMode === 'earth' && state.dragStartLoc) {
         const newEarthAngle = Math.atan2(-hitPlane.z, hitPlane.x);
-        const deltaEarth = wrapAngleDelta(newEarthAngle - state.earthAngle);
-        state.earthAngle = newEarthAngle;
-        if (state.coupled) state.moonAngle += deltaEarth * LUNAR_CYCLES_PER_YEAR;
-        syncDateFromEarthAngle(); syncInputsFromState(); updateFollowTarget();
+        const step = wrapAngleDelta(newEarthAngle - state.dragPrevAngle);
+        state.dragPrevAngle = newEarthAngle;
+        state.dragAngleAccum += step;
+        const dayShift = Math.round((state.dragAngleAccum / (Math.PI * 2)) * 365.2422);
+        const targetDay = new Date(Date.UTC(state.dragStartLoc.year, state.dragStartLoc.month - 1, state.dragStartLoc.day + dayShift));
+        state.utcMs = utcMsFromLocal(targetDay.getUTCFullYear(), targetDay.getUTCMonth() + 1, targetDay.getUTCDate(), state.dragStartLoc.hour);
+        syncInputsFromState();
+        updateFollowTarget();
       } else if (state.dragMode === 'moon') {
         const sys = computeSystem();
         const rel = sub(hitPlane, sys.baryPos);
         const newMoonAngle = Math.atan2(-rel.z, rel.x);
-        const deltaMoon = wrapAngleDelta(newMoonAngle - state.moonAngle);
-        state.moonAngle = newMoonAngle;
-        if (state.coupled) {
-          state.earthAngle += deltaMoon / LUNAR_CYCLES_PER_YEAR;
-          syncDateFromEarthAngle(); syncInputsFromState();
+        const deltaMoon = wrapAngleDelta(newMoonAngle - sys.moonAngle);
+        if (Math.abs(deltaMoon) > 1e-5) {
+          state.utcMs += (deltaMoon / (Math.PI * 2)) * 27.321661 * 86400000;
+          syncInputsFromState();
+          updateFollowTarget();
         }
-        updateFollowTarget();
       }
     });
 
@@ -3399,6 +3602,10 @@
       if (state.playing) { state.activePreset = null; state.pickOnEarth = false; updateCursor(); }
       syncUIButtons();
     });
+    document.getElementById('btn-speed').addEventListener('click', () => {
+      state.playSpeedIdx = (state.playSpeedIdx + 1) % PLAY_SPEEDS.length;
+      syncUIButtons();
+    });
     document.getElementById('btn-zoom-in').addEventListener('click', () => { state.camDistGoal = clamp((state.camDistGoal ?? state.camDist) * 0.78, minCamDist(), 70); });
     document.getElementById('btn-zoom-out').addEventListener('click', () => { state.camDistGoal = clamp((state.camDistGoal ?? state.camDist) * 1.28, minCamDist(), 70); });
     document.getElementById('btn-reset-view').addEventListener('click', () => {
@@ -3422,7 +3629,8 @@
       if (Number.isFinite(lon)) state.obsLon = clamp(lon, -180, 180);
       state.cityKey = 'custom';
       state.cityName = `${state.obsLat.toFixed(1)}°, ${state.obsLon.toFixed(1)}°`;
-      state.tzOffset = Math.round(state.obsLon / 15);
+      state.ianaTz = null;
+      state.fallbackTz = Math.round(state.obsLon / 15);
       els.citySelect.value = 'custom'; state.activePreset = null;
       syncInputsFromState(); updateFollowTarget(); syncUIButtons();
     }
@@ -3431,17 +3639,17 @@
 
     function reframeAfterOrbitalJump(prevEarthAngle) {
       updateFollowTarget();
-      if (state.camMode !== 'system' && Math.abs(wrapAngleDelta(state.earthAngle - prevEarthAngle)) > 0.12) {
+      const nextEarthAngle = computeSystem().earthAngle;
+      if (state.camMode !== 'system' && Math.abs(wrapAngleDelta(nextEarthAngle - prevEarthAngle)) > 0.12) {
         const mode = state.camMode === 'free' ? 'story' : state.camMode;
         setCameraMode(mode);
       }
     }
 
-    function applyDateChange(localH) {
-      const prevEarthAngle = state.earthAngle;
-      state.utcHour = wrap24(localH - state.tzOffset);
-      const utcMs = Date.UTC(state.dateYear, state.dateMonth - 1, state.dateDay) + (localH - state.tzOffset) * 3600000;
-      syncOrbitsFromTimestamp(utcMs, true);
+    function applyDateChange(year, month, day) {
+      const prevEarthAngle = computeSystem().earthAngle;
+      const loc = getLocalDateParts(state.utcMs);
+      state.utcMs = utcMsFromLocal(year, month, day, loc.hour);
       state.playing = false;
       state.activePreset = null;
       syncInputsFromState();
@@ -3450,12 +3658,8 @@
     }
 
     function applyTimeOfDayChange(localH) {
-      const prevLocalH = wrap24(state.utcHour + state.tzOffset);
-      const deltaDays = (localH - prevLocalH) / 24;
-      state.utcHour = wrap24(localH - state.tzOffset);
-      const dEarth = (deltaDays / 365.2422) * Math.PI * 2;
-      state.earthAngle += dEarth;
-      state.moonAngle += dEarth + (deltaDays / SYNODIC_DAYS) * Math.PI * 2;
+      const loc = getLocalDateParts(state.utcMs);
+      state.utcMs = utcMsFromLocal(loc.year, loc.month, loc.day, localH);
       state.playing = false;
       state.activePreset = null;
       syncInputsFromState();
@@ -3464,7 +3668,7 @@
     }
 
     document.getElementById('btn-now').addEventListener('click', () => {
-      const prevEarthAngle = state.earthAngle;
+      const prevEarthAngle = computeSystem().earthAngle;
       setToSystemNow();
       reframeAfterOrbitalJump(prevEarthAngle);
     });
@@ -3472,9 +3676,7 @@
     function onDateChanged(e) {
       const p = e.target.value.split('-').map(Number);
       if (p.length === 3 && p[0] >= 1900 && p[0] <= 2199 && p[1] >= 1 && p[1] <= 12 && p[2] >= 1 && p[2] <= 31) {
-        state.dateYear = p[0]; state.dateMonth = p[1]; state.dateDay = p[2];
-        const localH = wrap24(state.utcHour + state.tzOffset);
-        applyDateChange(localH);
+        applyDateChange(p[0], p[1], p[2]);
       }
     }
     els.dateInput.addEventListener('change', onDateChanged);
@@ -3512,12 +3714,10 @@
       if (state.sunPulse > 0) state.sunPulse = Math.max(0, state.sunPulse - dt * 1.4);
 
       if (state.playing) {
-        // Rotate Earth smoothly on its axis (~1 full 24h spin every 4.6s) while Moon & Earth orbit together
-        state.utcHour = wrap24(state.utcHour + dt * 5.2);
-        const dMoon = dt * 0.45;
-        state.moonAngle += dMoon;
-        state.earthAngle += dMoon / LUNAR_CYCLES_PER_YEAR;
-        syncDateFromEarthAngle(); syncInputsFromState(); updateFollowTarget();
+        // 100% physically time-locked advancement at selected speed (2h/s, 6h/s, 1d/s, 5d/s)
+        state.utcMs += dt * PLAY_SPEEDS[state.playSpeedIdx].hrsPerSec * 3600000;
+        syncInputsFromState();
+        updateFollowTarget();
       }
 
       // Native inertial orbit coasting after single-finger flick release
